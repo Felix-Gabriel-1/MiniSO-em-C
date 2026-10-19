@@ -34,16 +34,43 @@
 		<Unit filename="include/funcoes_diretorio.h" />
 		<Unit filename="include/geren_mem.h" />
 		<Unit filename="include/jogos.h" />
+		<Unit filename="include/escalonamento.h" />
+		<Unit filename="include/funcgraficas.h" />
+		<Unit filename="include/indice_arquivos.h" />
+		<Unit filename="include/programas.h" />
+		<Unit filename="include/system.h" />
+		<Unit filename="include/verificainstall.h" />
 		<Unit filename="main.c">
 			<Option compilerVar="CC" />
 		</Unit>
 		<Unit filename="src/funcoes_diretorio.c">
 			<Option compilerVar="CC" />
 		</Unit>
+		<Unit filename="src/escalonamento.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="src/escalonamento.S">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="src/fungraficas.c">
+			<Option compilerVar="CC" />
+		</Unit>
 		<Unit filename="src/geren_mem.c">
 			<Option compilerVar="CC" />
 		</Unit>
+		<Unit filename="src/indice_arquivos.c">
+			<Option compilerVar="CC" />
+		</Unit>
 		<Unit filename="src/jogos.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="src/programas.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="src/system.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="src/verificainstall.c">
 			<Option compilerVar="CC" />
 		</Unit>
 		<Extensions>

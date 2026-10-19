@@ -13,18 +13,16 @@
 #include "../include/jogos.h"
 #include "../include/programas.h"
 #include "../include/system.h"
+#include "../include/indice_arquivos.h"
 ///==========================
 /* gepeto e stackoverflow salvou */
-#define MAX_PATH 256
-
-
 void relogio(){ //Beta depois arrumar trava sistema
       while (1) {
         time_t agora;
         struct tm *infoTempo;
 
-        time(&agora);                  // Obtém o tempo atual
-        infoTempo = localtime(&agora); // Converte para horário local
+        time(&agora);                  // Obtï¿½m o tempo atual
+        infoTempo = localtime(&agora); // Converte para horï¿½rio local
 
         system("cls");
 
@@ -56,7 +54,7 @@ void mostar_diretorio(){
         printf("Diretorio atual: %s\n", cwd);
     }
     else{
-        perror("Erro ao obter diretório atual");
+        perror("Erro ao obter diretï¿½rio atual");
     }
 }
 void voltar_diretorio(){
@@ -77,25 +75,9 @@ void entrar_diretorio(const char* nome) {
 }
 
 
-//esse aqui relmente não tenho a minima ideia de como replicar puro windows + algum toque meu
+//esse aqui relmente nï¿½o tenho a minima ideia de como replicar puro windows + algum toque meu
 void listar_diretorio() {
-    WIN32_FIND_DATA findFileData;
-    HANDLE hFind = FindFirstFile("*", &findFileData);
-
-    if (hFind == INVALID_HANDLE_VALUE) {
-        printf("Erro ao listar diretório.\n");
-        return;
-    }
-
-    printf("\nNome                          Tipo\n");
-    printf("--------------------------------------------------\n");
-
-    do {
-        const char* tipo = (findFileData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? "<DIR>" : "     ";
-        printf("%-30s %s\n", findFileData.cFileName, tipo);
-    } while (FindNextFile(hFind, &findFileData) != 0);
-
-    FindClose(hFind);
+    indice_arquivos_listar();
 }
 
 void registrar_log(const char* comando) {
@@ -107,4 +89,3 @@ void registrar_log(const char* comando) {
         printf("Erro ao escrever no log.sys\n");
     }
 }
-

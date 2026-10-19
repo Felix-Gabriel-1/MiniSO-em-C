@@ -12,10 +12,9 @@
 #include "../include/jogos.h"
 #include "../include/programas.h"
 #include "../include/system.h"
+#include "../include/funcoes_diretorio.h"
 ///==========================
 //#include "include/verificainstall.h"
-#define MAX_PATH 256
-
 #define RAM_TOTAL 1024 * 1024  // 1MB
 
 /*Area de memoria do programma
@@ -32,7 +31,7 @@
 //Fim da area de mem
 #define HASH_TAMANHO 128
 ///Aqui fica a area critica do programa
-/* mostrar arquitetura e processador aqui o chat salvou simplimenste por que não sei mexer via c
+/* mostrar arquitetura e processador aqui o chat salvou simplimenste por que nï¿½o sei mexer via c
 codigos de registro do windows*/
 void mostra_arquitetura()
 {
@@ -118,7 +117,7 @@ void get_system_info()
     Sleep(100);
     */
 
-    // Contador visual até extended memory em MB
+    // Contador visual atï¿½ extended memory em MB
     printf("Extended Memory: ");
     fflush(stdout);
 
@@ -131,7 +130,7 @@ void get_system_info()
 
     printf(" OK\n");
 
-    // Total e disponível
+    // Total e disponï¿½vel
     printf("Total: %llu MB\n", total_mb);
     printf("Disponivel: %llu MB\n", memInfo.ullAvailPhys / (1024 * 1024));
     printf("Memoria e limitada em 1 Mb \n");
@@ -150,7 +149,7 @@ void pega_gpu()
     }
     else
     {
-        printf("Não foi possível obter informações da GPU.\n");
+        printf("Nï¿½o foi possï¿½vel obter informaï¿½ï¿½es da GPU.\n");
     }
 
 }
@@ -173,7 +172,7 @@ void bios_screen() {
 
     Sleep(2000);  // Espera 2 segundos
 
-    // Simular detecção rápida
+    // Simular detecï¿½ï¿½o rï¿½pida
     Sleep(2000);
     printf("\nDetecting IDE Primary Master ... ");
     Sleep(500);
@@ -255,7 +254,7 @@ void verificainstall() {
     char basePath[MAX_PATH];
     char finalPath[MAX_PATH];
 
-    // Obtém o caminho completo do executável
+    // Obtï¿½m o caminho completo do executï¿½vel
     GetModuleFileName(NULL, exePath, MAX_PATH);
 
     // Copia o caminho para manipular
@@ -282,7 +281,7 @@ void verificainstall() {
 
     int a, b, c;
     if (fscanf(arquivo, "%d %d %d", &a, &b, &c) != 3) {
-        printf("Erro ao ler os números.\n");
+        printf("Erro ao ler os nï¿½meros.\n");
         fclose(arquivo);
         return;
     }
@@ -305,5 +304,3 @@ void verificainstall() {
     }
     }
 }
-
-

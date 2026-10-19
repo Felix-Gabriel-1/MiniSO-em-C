@@ -1,5 +1,8 @@
 #ifndef GEREN_MEM_H_INCLUDED
 #define GEREN_MEM_H_INCLUDED
+
+#include <stddef.h>
+
 void liberar_memoria();
 void* alocar_memoria(unsigned int inicio, unsigned int fim, size_t tamanho);
 void comando_mem();

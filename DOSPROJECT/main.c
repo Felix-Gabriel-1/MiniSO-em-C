@@ -16,11 +16,10 @@
 #include "include/programas.h"
 #include "include/system.h"
 #include "include/escalonamento.h"
+#include "include/funcoes_diretorio.h"
 ///==========================
 
 //#include "include/verificainstall.h"
-#define MAX_PATH 256
-
 #define RAM_TOTAL 1024 * 1024  // 1MB
 
 /*Area de memoria do programma
@@ -35,38 +34,13 @@
 #define FIM_ROM       0xFFFFF
 //Fim da area de mem
 #define HASH_TAMANHO 128
-//Muda grafico talvez só funcine no MSDOS em modo 16 bits
-
-#define PILHA_TAMANHO 4096  // Ou o tamanho adequado da pilha
-
-void* pilha1;
-void* pilha2;
-
-void tarefa2();  // Prototipar a função tarefa2()
-
+//Muda grafico talvez sï¿½ funcine no MSDOS em modo 16 bits
 
 //depois remover esse monte de if
 int main()
 {
-    ///Codigo assembly erro
-    /*pilha1 = malloc(PILHA_TAMANHO);
-    pilha2 = malloc(PILHA_TAMANHO);
-    if (!pilha1 || !pilha2) {
-        printf("Falha ao alocar pilhas\n");
-        return 1;
-    }
-    memset(pilha1, 0, PILHA_TAMANHO);
-    memset(pilha2, 0, PILHA_TAMANHO);
-
-    void* topo1 = (void*)(pilha1 + PILHA_TAMANHO - sizeof(void*));
-    void* topo2 = (void*)(pilha2 + PILHA_TAMANHO - sizeof(void*));
-
-    // Iniciar tarefa2 diretamente
-        start_task(tarefa2, topo2);
-        */
-    // Nunca chega aqui, pois start_task faz jmp
     boot_screen();
-    char command[30], filename[20];
+    char command[30], filename[MAX_PATH];
     char cwd[MAX_PATH];
     while(1)
     {
@@ -79,7 +53,10 @@ int main()
             printf("ERRO EM EXIBIR O DIRETORIO");
             encerrar_programa();
         }
-        scanf("%29s", command);
+        if (scanf("%29s", command) != 1) {
+            fprintf(stderr, "Nao foi possivel ler o comando.\n");
+            encerrar_programa();
+        }
         registrar_log(command);
         int cmd = identificar_comando(command);
         //Sai cadeia de if-else entra switch case
@@ -87,8 +64,12 @@ int main()
         switch (cmd)
         {
         case 1: // xopen
-            scanf("%19s", filename);
-            xopen(filename);
+            if (scanf("%259s", filename) == 1) {
+                xopen(filename);
+            } else {
+                fprintf(stderr, "Nao foi possivel ler o nome do arquivo.\n");
+                limpar_buffer();
+            }
             break;
         case 2: // xgfx
             //change_graphics();
@@ -113,16 +94,28 @@ int main()
             int a = 0,b = 0,r = 0;
             char op;
             printf("numero1:");
-            scanf("%d",&a);
+            if (scanf("%d", &a) != 1) {
+                printf("Numero invalido.\n");
+                limpar_buffer();
+                break;
+            }
             printf("numero2:");
-            scanf("%d",&b);
+            if (scanf("%d", &b) != 1) {
+                printf("Numero invalido.\n");
+                limpar_buffer();
+                break;
+            }
             printf("op:");
-            scanf(" %c", &op);  // Espaço antes do %c ignora whitespace
-
-
-
-            r = calcasm(a,b,op);
-            printf("Resultado: %d\n",r);
+            if (scanf(" %c", &op) != 1) {
+                printf("Operacao invalida.\n");
+                limpar_buffer();
+                break;
+            }
+            if (!calcasm(a, b, op, &r)) {
+                printf("Operacao invalida ou divisao por zero/overflow.\n");
+                break;
+            }
+            printf("Resultado: %d\n", r);
             break;
         }
         case 9: // limpar
@@ -131,11 +124,11 @@ int main()
         case 10:
             versao();
             break;
-        case 11: // md = mudar de diretório
+        case 11: // md = mudar de diretï¿½rio
         {
             char comando[256];
             printf("md ");
-            fflush(stdin); // limpa o buffer
+            limpar_buffer();
             fgets(comando, sizeof(comando), stdin);
             comando[strcspn(comando, "\n")] = '\0';
             while (comando[0] == ' ')
@@ -165,7 +158,7 @@ int main()
             size_t tamanho = atoi(entrada);
 
 
-            void* bloco = alocar_memoria(0x00000, 0x9FFFF, tamanho);  // Memória convencional
+            void* bloco = alocar_memoria(0x00000, 0x9FFFF, tamanho);  // Memï¿½ria convencional
 
             if (bloco)
             {
@@ -186,7 +179,7 @@ int main()
             resetar_cor();
             break;
         case 19:
-            system("start notpad");
+            system("start notepad");
             break;
         case 20: //remmaker
         {
@@ -260,27 +253,27 @@ int main()
                 c[0][0]=cx;
                 c[0][1]=cy;
                 if(kbhit()) // Se alguma tecla for apertada, o valor
-                    tecla=getch(); // vai para a variável 'tecla'
+                    tecla=getch(); // vai para a variï¿½vel 'tecla'
 
                 if(tecla=='w' || tecla=='W' || tecla==72)
                 {
                     cy--;
-                    if(cy==0) { som_game_over_8bit(); break; } // Se a cabeça da cobra estiver na parede superior,
+                    if(cy==0) { som_game_over_8bit(); break; } // Se a cabeï¿½a da cobra estiver na parede superior,
                 }                    // O jogo acaba
                 if(tecla=='a' || tecla=='A' || tecla==75)
                 {
                     cx--;
-                    if(cx==0) { som_game_over_8bit(); break; } // Se a cabeça da cobra estiver na parede da esquerda,
+                    if(cx==0) { som_game_over_8bit(); break; } // Se a cabeï¿½a da cobra estiver na parede da esquerda,
                 }                    // O Jogo acaba
                 if(tecla=='s' || tecla=='S' || tecla==80)
                 {
                     cy++;
-                    if(cy==20) { som_game_over_8bit(); break; } // Se a cabeça da cobra estiver na parede de baixo,
+                    if(cy==20) { som_game_over_8bit(); break; } // Se a cabeï¿½a da cobra estiver na parede de baixo,
                 }                     // O jogo acaba
                 if(tecla=='d' || tecla=='D' || tecla==77)
                 {
                     cx++;
-                    if(cx>=50) { som_game_over_8bit(); break; } // Se a a cabeça da cobra estiver na parede da direida,
+                    if(cx>=50) { som_game_over_8bit(); break; } // Se a a cabeï¿½a da cobra estiver na parede da direida,
                 }                     // O jogo acaba
 
                 if(cx==comida[0] && cy==comida[1])  // Se a cobra comer a comida
@@ -296,7 +289,7 @@ int main()
                 gotoxy(50,20);
                 Sleep(velo);
             }
-            system("cls"); // Quando o usuário perder, limpa a tela e exibe uma mensagem final
+            system("cls"); // Quando o usuï¿½rio perder, limpa a tela e exibe uma mensagem final
             printf("Voce perdeu! Fez %d pontos.\n",pontos);
             som_game_over_8bit();
             system("pause");
@@ -326,4 +319,3 @@ int main()
 
     return 0;
 }
-

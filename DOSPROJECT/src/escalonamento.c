@@ -1,16 +1,9 @@
 #include "../include/escalonamento.h"
 #include <stdio.h>
-#include <stdlib.h>
+#include <windows.h>
 
-#define PILHA_TAMANHO 4096
-
-
-
-uint8_t* pilha1;
-uint8_t* pilha2;
-
-Context tarefa1_ctx;
-Context tarefa2_ctx;
+Context tarefa1_ctx = {0};
+Context tarefa2_ctx = {0};
 void tarefa1() {
     while (1) {
         printf("Tarefa 1\n");

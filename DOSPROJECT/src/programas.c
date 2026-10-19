@@ -4,9 +4,8 @@
 #include <windows.h>
 #include <stdlib.h>
 #include <conio.h>  // Para kbhit() e getch()
+#include <limits.h>
 //#include "include/verificainstall.h"
-#define MAX_PATH 256
-
 #define RAM_TOTAL 1024 * 1024  // 1MB
 
 
@@ -18,6 +17,9 @@
 #include "../include/jogos.h"
 #include "../include/programas.h"
 #include "../include/system.h"
+#include "../include/indice_arquivos.h"
+
+extern int calcasm_asm(int operando1, int operando2, char operador);
 ///==========================
 
 /*Area de memoria do programma
@@ -37,36 +39,70 @@
 //Abrir arquivo usando o buffer
 void xopen(const char *filename)
 {
-    /*if (tamanho +) > (0x9fff-0x05000)){
-        printf("Arquivo muito grande para caber na RAM simulada.\n");
-        fclose(file);
+    FILE *file;
+    long tamanho;
+    char *buffer;
+    int existe;
+
+    if (filename == NULL || *filename == '\0') {
+        fprintf(stderr, "Informe o nome do arquivo.\n");
         return;
     }
-    */
-    FILE *file = fopen(filename, "r");
+
+    existe = indice_arquivo_existe(filename);
+    if (existe == 0) {
+        fprintf(stderr, "Arquivo nao encontrado na pasta atual: %s\n", filename);
+        return;
+    }
+    if (existe < 0) {
+        return;
+    }
+
+    file = fopen(filename, "rb");
     if (!file)
     {
         printf("Erro ao abrir arquivo: %s\n", filename);
         return;
     }
 
-    // Descobrir tamanho do arquivo
-    fseek(file, 0, SEEK_END);
-    long tamanho = ftell(file);
-    fseek(file, 0, SEEK_SET);
-
-    // Alocar memória na RAM virtual
-    char *buffer = (char *) alocar_memoria(0x05000, 0x9FFFF, tamanho + 1);
-    if (!buffer)
-    {
-        printf("Erro: Memória insuficiente para carregar o arquivo\n");
+    if (fseek(file, 0, SEEK_END) != 0) {
+        perror("Erro ao medir arquivo");
+        fclose(file);
+        return;
+    }
+    tamanho = ftell(file);
+    if (tamanho < 0 || fseek(file, 0, SEEK_SET) != 0) {
+        perror("Erro ao ler arquivo");
         fclose(file);
         return;
     }
 
-    fread(buffer, 1, tamanho, file);
+    if ((unsigned long long)tamanho >= (unsigned long long)(0x9FFFF - 0x05000 + 1)) {
+        fprintf(stderr, "Arquivo excede o limite da memoria simulada.\n");
+        fclose(file);
+        return;
+    }
+    buffer = (char *)alocar_memoria(0x05000, 0x9FFFF, (size_t)tamanho + 1);
+    if (!buffer)
+    {
+        printf("Erro: Memï¿½ria insuficiente para carregar o arquivo\n");
+        fclose(file);
+        return;
+    }
+
+    if (fread(buffer, 1, (size_t)tamanho, file) != (size_t)tamanho) {
+        perror("Erro ao ler arquivo");
+        fclose(file);
+        liberar_memoria(buffer);
+        return;
+    }
     buffer[tamanho] = '\0';
-    printf("Conteúdo de %s:\n%s\n", filename, buffer);
+    printf("Conteudo de %s:\n", filename);
+    if (fwrite(buffer, 1, (size_t)tamanho, stdout) != (size_t)tamanho) {
+        perror("Erro ao exibir arquivo");
+    } else {
+        putchar('\n');
+    }
 
     fclose(file);
     liberar_memoria(buffer);
@@ -80,7 +116,7 @@ void calculadora()
 
     if (!n1 || !n2 || !res)
     {
-        printf("Erro: Memória insuficiente na RAM simulada.\n");
+        printf("Erro: Memï¿½ria insuficiente na RAM simulada.\n");
         return;
     }
 
@@ -97,50 +133,22 @@ void calculadora()
     liberar_memoria(n2);
     liberar_memoria(res);
 }
-int calcasm(int a, int b, char op)
+int calcasm(int a, int b, char op, int *resultado)
 {
-    int resultado1 = 0;
-    __asm__ (
-        "movl %[a], %%eax;"
-        "movl %[b], %%ebx;"
-        "movb %[op], %%cl;"
-
-        "cmpb $'+', %%cl;"
-        "je soma;"
-        "cmpb $'-', %%cl;"
-        "je sub;"
-        "cmpb $'*', %%cl;"
-        "je mult;"
-        "cmpb $'/', %%cl;"
-        "je div;"
-        "jmp fim;"
-
-        "soma:"
-        "addl %%ebx, %%eax;"
-        "jmp fim;"
-
-        "sub:"
-        "subl %%ebx, %%eax;"
-        "jmp fim;"
-
-        "mult:"
-        "imull %%ebx, %%eax;"
-        "jmp fim;"
-
-        "div:"
-        "cdq;"
-        "idivl %%ebx;"
-        "jmp fim;"
-
-        "fim:"
-        "movl %%eax, %[res];"
-
-        : [res] "=r" (resultado1)
-        : [a] "r" (a), [b] "r" (b), [op] "r" (op)
-        : "%eax", "%ebx", "%ecx", "%edx"
-    );
-
-    return resultado1;
+#if !defined(__x86_64__) || !defined(_WIN64)
+#error The Assembly calculator requires the Windows x64 ABI.
+#endif
+    if (resultado == NULL) {
+        return 0;
+    }
+    if (op != '+' && op != '-' && op != '*' && op != '/') {
+        return 0;
+    }
+    if (op == '/' && (b == 0 || (a == INT_MIN && b == -1))) {
+        return 0;
+    }
+    *resultado = calcasm_asm(a, b, op);
+    return 1;
 }
 void ajuda()
 {

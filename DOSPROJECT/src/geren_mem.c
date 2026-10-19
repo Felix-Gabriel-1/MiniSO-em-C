@@ -31,6 +31,14 @@
 #define FIM_ROM       0xFFFFF
 
 void bsod(const char* mensagem);
+
+void limpar_buffer(void)
+{
+    int caractere;
+    while ((caractere = getchar()) != '\n' && caractere != EOF) {
+    }
+}
+
 void som_acerto() {
     Beep(1000, 100);
     Beep(1500, 100);
@@ -507,4 +515,3 @@ ciclo_maquina(&reg, &bus);
 
 */
 //Parte refrente as opções ajuda
-
