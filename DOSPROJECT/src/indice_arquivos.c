@@ -9,6 +9,7 @@
 #define BTREE_GRAU_MINIMO 3
 #define BTREE_MAX_CHAVES (2 * BTREE_GRAU_MINIMO - 1)
 
+// Arvore B-Tree para armazenar entradas de arquivos
 typedef struct {
     char nome[MAX_PATH];
     DWORD atributos;

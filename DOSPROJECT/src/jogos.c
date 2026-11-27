@@ -1,8 +1,8 @@
 #include<stdio.h>
-#include<stdlib.h> // Para função srand() e system()
-#include<windows.h> // Para função SetConsoleCursorPosition()
-#include<conio.h> // Para função getch() e kbhit()
-#include<time.h> // Para função rand()
+#include<stdlib.h> // Para funï¿½ï¿½o srand() e system()
+#include<windows.h> // Para funï¿½ï¿½o SetConsoleCursorPosition()
+#include<conio.h> // Para funï¿½ï¿½o getch() e kbhit()
+#include<time.h> // Para funï¿½ï¿½o rand()
 
 ///==========================
 ///Area de include
@@ -42,12 +42,32 @@ void beeps_boot() {
     Beep(1000, 100);
 }
 
-// Variáveis Globais
-int c[300][2], pontos=1, cx=2, cy=2;
+// Variï¿½veis Globais
+int (*c)[2] = NULL;
+int pontos=1, cx=2, cy=2;
 int comida[2], velo=150;
 
-// FUNÇÕES
-void gotoxy(int x, int y){ // Função
+int iniciar_jogo_memoria(void)
+{
+    c = (int (*)[2])alocar_memoria(0x05000, 0x9FFFF, 301 * sizeof(*c));
+    if (c == NULL) {
+        fprintf(stderr, "Cobra: sem RAM simulada para o corpo do jogo.\n");
+        return 0;
+    }
+    resetar_jogo();
+    return 1;
+}
+
+void encerrar_jogo_memoria(void)
+{
+    if (c != NULL) {
+        liberar_bloco(c);
+        c = NULL;
+    }
+}
+
+// FUNï¿½ï¿½ES
+void gotoxy(int x, int y){ // Funï¿½ï¿½o
     SetConsoleCursorPosition(GetStdHandle(STD_OUTPUT_HANDLE),(COORD){x,y});
 }
 
@@ -59,7 +79,7 @@ void desenha(){ // Desenha a cobrinha
     }
 }
 
-void atualiza(){ // Atualiza a posição da cobrinha
+void atualiza(){ // Atualiza a posiï¿½ï¿½o da cobrinha
     int i;
     gotoxy(c[pontos][0],c[pontos][1]);
     printf(" ");
@@ -69,7 +89,7 @@ void atualiza(){ // Atualiza a posição da cobrinha
     }
 }
 
-int analiza(){ // Vê se a cobrinha enconstou em seu próprio corpo
+int analiza(){ // Vï¿½ se a cobrinha enconstou em seu prï¿½prio corpo
     int i, retorno=0;
     for(i=1; i<pontos; i++){
         if(cx==c[i][0] && cy==c[i][1]){
@@ -79,7 +99,7 @@ int analiza(){ // Vê se a cobrinha enconstou em seu próprio corpo
     return retorno;
 }
 
-void geraComida(){ // Gera comida em local aleatório
+void geraComida(){ // Gera comida em local aleatï¿½rio
     gotoxy(comida[0],comida[1]);
     printf(" ");
     srand(time(NULL));
@@ -93,8 +113,10 @@ void resetar_jogo(){
     cx = 2;
     cy = 2;
     velo = 150;
-    for (int i = 0; i<300; i++){
-        c[i][0] = 0;
-        c[i][1] = 0;
+    if (c != NULL) {
+        for (int i = 0; i<300; i++){
+            c[i][0] = 0;
+            c[i][1] = 0;
+        }
     }
 }

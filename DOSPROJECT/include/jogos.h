@@ -13,9 +13,12 @@ int analiza();
 void geraComida();
 void desenha();
 void gotoxy(int x, int y);
-extern int c[300][2], pontos, cx, cy;
+extern int (*c)[2];
+extern int pontos, cx, cy;
 extern int comida[2], velo;
 void resetar_jogo();
+int iniciar_jogo_memoria(void);
+void encerrar_jogo_memoria(void);
 
 
 #endif // JOGOS_H_INCLUDED

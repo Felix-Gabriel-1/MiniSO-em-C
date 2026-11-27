@@ -1,0 +1,37 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Build MiniSO GUI (Debug, SDL2)",
+			"type": "shell",
+			"command": "cmd.exe",
+			"args": [
+				"/c",
+				"if not exist GUI\\bin\\Debug-GUI mkdir GUI\\bin\\Debug-GUI & if errorlevel 1 exit /b 1 & g++ -std=c++11 -Wall -Wextra -mwindows -static-libgcc -static-libstdc++ -I\"%LOCALAPPDATA%\\MiniSO-SDL2\\SDL2-2.32.10\\x86_64-w64-mingw32\\include\" -L\"%LOCALAPPDATA%\\MiniSO-SDL2\\SDL2-2.32.10\\x86_64-w64-mingw32\\lib\" -o GUI\\bin\\Debug-GUI\\MiniSO-GUI.exe GUI\\main.cpp GUI\\Sons.cpp DOSPROJECT\\src\\miniso_vfs.c -lmingw32 -lSDL2main -lSDL2 -lwindowscodecs -lole32 -luuid -lwinmm & if errorlevel 1 exit /b 1 & copy /y \"%LOCALAPPDATA%\\MiniSO-SDL2\\SDL2-2.32.10\\x86_64-w64-mingw32\\bin\\SDL2.dll\" GUI\\bin\\Debug-GUI\\SDL2.dll & if errorlevel 1 exit /b 1 & copy /y \"C:\\Program Files\\CodeBlocks\\MinGW\\bin\\libwinpthread-1.dll\" GUI\\bin\\Debug-GUI\\libwinpthread-1.dll & if errorlevel 1 exit /b 1 & if not exist GUI\\bin\\Debug-GUI\\Doom mkdir GUI\\bin\\Debug-GUI\\Doom & if errorlevel 1 exit /b 1 & xcopy /e /i /y GUI\\third_party\\doom\\runtime GUI\\bin\\Debug-GUI\\Doom >nul & if errorlevel 1 exit /b 1 & echo BUILD_OK"
+			],
+			"isBackground": false,
+			"problemMatcher": [
+				"$gcc"
+			],
+			"group": "build"
+		},
+		{
+			"label": "Build MiniSO Installer Package",
+			"type": "shell",
+			"command": "cmd.exe",
+			"args": [
+				"/c",
+				"if not exist Instalador\\bin\\Release mkdir Instalador\\bin\\Release & if errorlevel 1 exit /b 1 & g++ -std=c++11 -Wall -Wextra -mwindows -municode -o Instalador\\bin\\Release\\MiniSO-Installer.exe Instalador\\main.cpp -lcomctl32 -lole32 -lshell32 -luxtheme -luuid & if errorlevel 1 exit /b 1 & if not exist Instalador\\bin\\Release\\payload\\GUI\\bin\\Debug-GUI mkdir Instalador\\bin\\Release\\payload\\GUI\\bin\\Debug-GUI & if errorlevel 1 exit /b 1 & if not exist Instalador\\bin\\Release\\payload\\GUI\\sons mkdir Instalador\\bin\\Release\\payload\\GUI\\sons & if errorlevel 1 exit /b 1 & if not exist Instalador\\bin\\Release\\payload\\DOSPROJECT\\bin\\Debug mkdir Instalador\\bin\\Release\\payload\\DOSPROJECT\\bin\\Debug & if errorlevel 1 exit /b 1 & copy /y GUI\\bin\\Debug-GUI\\MiniSO-GUI.exe Instalador\\bin\\Release\\payload\\GUI\\bin\\Debug-GUI\\MiniSO-GUI.exe >nul & if errorlevel 1 exit /b 1 & copy /y GUI\\bin\\Debug-GUI\\SDL2.dll Instalador\\bin\\Release\\payload\\GUI\\bin\\Debug-GUI\\SDL2.dll >nul & if errorlevel 1 exit /b 1 & copy /y GUI\\bin\\Debug-GUI\\libwinpthread-1.dll Instalador\\bin\\Release\\payload\\GUI\\bin\\Debug-GUI\\libwinpthread-1.dll >nul & if errorlevel 1 exit /b 1 & xcopy /e /i /y GUI\\bin\\Debug-GUI\\Doom Instalador\\bin\\Release\\payload\\GUI\\bin\\Debug-GUI\\Doom >nul & if errorlevel 1 exit /b 1 & copy /y GUI\\sons\\windows95_startup.wav Instalador\\bin\\Release\\payload\\GUI\\sons\\windows95_startup.wav >nul & if errorlevel 1 exit /b 1 & copy /y DOSPROJECT\\bin\\Debug\\DOSPROJECT.exe Instalador\\bin\\Release\\payload\\DOSPROJECT\\bin\\Debug\\DOSPROJECT.exe >nul & if errorlevel 1 exit /b 1 & echo INSTALLER_PACKAGE_OK"
+			],
+			"dependsOn": [
+				"Build MiniSO GUI (Debug, SDL2)"
+			],
+			"dependsOrder": "sequence",
+			"isBackground": false,
+			"problemMatcher": [
+				"$gcc"
+			],
+			"group": "build"
+		}
+	]
+}

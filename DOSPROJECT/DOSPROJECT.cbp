@@ -11,6 +11,10 @@
 				<Option object_output="obj/Debug/" />
 				<Option type="1" />
 				<Option compiler="gcc" />
+				<Linker>
+					<Add library="advapi32" />
+					<Add library="user32" />
+				</Linker>
 				<Compiler>
 					<Add option="-g" />
 				</Compiler>
@@ -25,6 +29,8 @@
 				</Compiler>
 				<Linker>
 					<Add option="-s" />
+					<Add library="advapi32" />
+					<Add library="user32" />
 				</Linker>
 			</Target>
 		</Build>
@@ -37,12 +43,12 @@
 		<Unit filename="include/escalonamento.h" />
 		<Unit filename="include/funcgraficas.h" />
 		<Unit filename="include/indice_arquivos.h" />
+		<Unit filename="include/miniso_architecture.h" />
+		<Unit filename="include/miniso_vfs.h" />
 		<Unit filename="include/programas.h" />
+		<Unit filename="include/rv16cm_simulator.h" />
 		<Unit filename="include/system.h" />
 		<Unit filename="include/verificainstall.h" />
-		<Unit filename="main.c">
-			<Option compilerVar="CC" />
-		</Unit>
 		<Unit filename="src/funcoes_diretorio.c">
 			<Option compilerVar="CC" />
 		</Unit>
@@ -64,10 +70,22 @@
 		<Unit filename="src/jogos.c">
 			<Option compilerVar="CC" />
 		</Unit>
+		<Unit filename="src/miniso_architecture.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="src/miniso_vfs.c">
+			<Option compilerVar="CC" />
+		</Unit>
 		<Unit filename="src/programas.c">
 			<Option compilerVar="CC" />
 		</Unit>
+		<Unit filename="src/rv16cm_simulator.c">
+			<Option compilerVar="CC" />
+		</Unit>
 		<Unit filename="src/system.c">
+			<Option compilerVar="CC" />
+		</Unit>
+		<Unit filename="src/system_boot.c">
 			<Option compilerVar="CC" />
 		</Unit>
 		<Unit filename="src/verificainstall.c">

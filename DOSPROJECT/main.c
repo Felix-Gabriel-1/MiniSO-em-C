@@ -84,38 +84,24 @@ int main()
             voltar_diretorio();
             break;
         case 6: // calc
-            //calculadora();
+        {
+            void *app = carregar_aplicativo("calc", 8 * 1024);
+            if (app != NULL) {
+                calculadora();
+                descarregar_aplicativo(app);
+            }
             break;
+        }
         case 7: // ajuda
             ajuda();
             break;
         case 8:   // calcasm
         {
-            int a = 0,b = 0,r = 0;
-            char op;
-            printf("numero1:");
-            if (scanf("%d", &a) != 1) {
-                printf("Numero invalido.\n");
-                limpar_buffer();
-                break;
+            void *app = carregar_aplicativo("calcasm", 8 * 1024);
+            if (app != NULL) {
+                executar_calculadora_asm();
+                descarregar_aplicativo(app);
             }
-            printf("numero2:");
-            if (scanf("%d", &b) != 1) {
-                printf("Numero invalido.\n");
-                limpar_buffer();
-                break;
-            }
-            printf("op:");
-            if (scanf(" %c", &op) != 1) {
-                printf("Operacao invalida.\n");
-                limpar_buffer();
-                break;
-            }
-            if (!calcasm(a, b, op, &r)) {
-                printf("Operacao invalida ou divisao por zero/overflow.\n");
-                break;
-            }
-            printf("Resultado: %d\n", r);
             break;
         }
         case 9: // limpar
@@ -145,28 +131,79 @@ int main()
             relogio();
             break;
         case 14:
-            comando_mem();
+        {
+            void *app = carregar_aplicativo("mem.exe", 4 * 1024);
+            if (app != NULL) {
+                comando_mem();
+                descarregar_aplicativo(app);
+            }
             break;
+        }
         case 15:
             liberar_memoria();
             break;
         case 16:
         {
             char entrada[64];
+            char area;
+            char *fim_entrada;
+            unsigned long long tamanho_digitado;
+            unsigned int inicio;
+            unsigned int fim;
+            const char *nome_area;
             printf("Tamanho a alocar (em bytes): ");
-            scanf("%63s", entrada);
-            size_t tamanho = atoi(entrada);
+            if (scanf("%63s", entrada) != 1) {
+                printf("Nao foi possivel ler o tamanho.\n");
+                limpar_buffer();
+                break;
+            }
+            tamanho_digitado = strtoull(entrada, &fim_entrada, 10);
+            if (entrada[0] == '-' || fim_entrada == entrada ||
+                *fim_entrada != '\0' || tamanho_digitado == 0 ||
+                tamanho_digitado > RAM_TOTAL) {
+                printf("Tamanho invalido. Informe um valor entre 1 e 1048576 bytes.\n");
+                break;
+            }
+            printf("Area (C=convencional, U=upper, R=ROM/cache): ");
+            if (scanf(" %c", &area) != 1) {
+                printf("Area invalida.\n");
+                limpar_buffer();
+                break;
+            }
+            switch (area) {
+            case 'c': case 'C':
+                inicio = 0x00000;
+                fim = 0x9FFFF;
+                nome_area = "convencional";
+                break;
+            case 'u': case 'U':
+                inicio = INICIO_UPPER;
+                fim = FIM_UPPER;
+                nome_area = "upper";
+                break;
+            case 'r': case 'R':
+                inicio = INICIO_ROM;
+                fim = FIM_ROM;
+                nome_area = "ROM/cache";
+                break;
+            default:
+                printf("Area invalida. Use C, U ou R.\n");
+                break;
+            }
+            if (area != 'c' && area != 'C' && area != 'u' && area != 'U' &&
+                area != 'r' && area != 'R') {
+                break;
+            }
 
-
-            void* bloco = alocar_memoria(0x00000, 0x9FFFF, tamanho);  // Mem�ria convencional
-
+            void* bloco = alocar_memoria(inicio, fim, (size_t)tamanho_digitado);
             if (bloco)
             {
-                printf("Memoria alocada em %p (%zu bytes)\n", bloco, tamanho);
+                printf("%llu bytes alocados na area %s (ponteiro do processo: %p).\n",
+                       tamanho_digitado, nome_area, bloco);
             }
             else
             {
-                printf("Erro: nao foi possivel alocar memoria\n");
+                printf("Erro: nao foi possivel alocar memoria nessa area.\n");
             }
             break;
         }
@@ -174,29 +211,54 @@ int main()
             salvar_memoria_em_arquivo();
             break;
         case 18:
-            mudar_cor(7, 1);  // texto branco (7), fundo azul (1)
-            jogo_adivinha();
-            resetar_cor();
+        {
+            void *app = carregar_aplicativo("adivinha.exe", 16 * 1024);
+            if (app != NULL) {
+                mudar_cor(7, 1);
+                jogo_adivinha();
+                resetar_cor();
+                descarregar_aplicativo(app);
+            }
             break;
+        }
         case 19:
-            system("start notepad");
+        {
+            void *app = carregar_aplicativo("editor", 16 * 1024);
+            if (app != NULL) {
+                editor_texto();
+                descarregar_aplicativo(app);
+            }
             break;
+        }
         case 20: //remmaker
         {
             mudar_cor(7, 1);  // texto branco (7), fundo azul (1)
-            HANDLE hConsole = GetStdHandle(STD_OUTPUT_HANDLE);
             memmaker();
             resetar_cor();
         }
         break;
         case 21:
-            mudar_cor(7, 1);
-            exibir_mapa_memoria();
-            resetar_cor();
+        {
+            void *app = carregar_aplicativo("memex", 4 * 1024);
+            if (app != NULL) {
+                mudar_cor(7,1);
+                exibir_mapa_memoria();
+                resetar_cor();
+                descarregar_aplicativo(app);
+            }
             break;
+        }
         case 22: //jogo cobra
         {
-            mudar_cor(7, 1);
+            void *app = carregar_aplicativo("cobra.exe", 48 * 1024);
+            if (app == NULL) {
+                break;
+            }
+            if (!iniciar_jogo_memoria()) {
+                descarregar_aplicativo(app);
+                break;
+            }
+            mudar_cor(7,1);
             printf("-------------------------------------------------------------------------\n");
             som_menu();
             printf("                        JOGO DA COBRA \n");
@@ -249,7 +311,7 @@ int main()
                 gotoxy(52,2);
                 printf("Pontos: %d\t",pontos);
                 gotoxy(52,4);
-                printf("Velocidade: %.2f caracteres/s",1000/velo);
+                printf("Velocidade: %.2f caracteres/s", 1000.0 / velo);
                 c[0][0]=cx;
                 c[0][1]=cy;
                 if(kbhit()) // Se alguma tecla for apertada, o valor
@@ -294,6 +356,8 @@ int main()
             som_game_over_8bit();
             system("pause");
             resetar_cor();
+            encerrar_jogo_memoria();
+            descarregar_aplicativo(app);
         }
         break;
         case 23:
@@ -305,6 +369,9 @@ int main()
             mudar_cor(7,1);
             listar_cache();
             resetar_cor();
+            break;
+        case 25:
+            listar_aplicativos();
             break;
         resetar_cor();
         break;

@@ -3,8 +3,12 @@
 
 #include <stddef.h>
 
-void liberar_memoria();
+void liberar_memoria(void);
+int liberar_bloco(void *endereco);
 void* alocar_memoria(unsigned int inicio, unsigned int fim, size_t tamanho);
+void* carregar_aplicativo(const char *nome, size_t tamanho);
+void descarregar_aplicativo(void *imagem);
+void listar_aplicativos(void);
 void comando_mem();
 void salvar_memoria_em_arquivo();
 size_t memoria_restante();

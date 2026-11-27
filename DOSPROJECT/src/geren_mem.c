@@ -29,6 +29,19 @@
 
 #define INICIO_ROM    0xC0000
 #define FIM_ROM       0xFFFFF
+#define INICIO_CONV_USAVEL 0x05000
+
+typedef enum
+{
+    AREA_CONVENCIONAL,
+    AREA_UPPER,
+    AREA_ROM
+} AreaMemoria;
+
+static void* alocar_na_area(unsigned int inicio, unsigned int fim, size_t tamanho,
+                            AreaMemoria area, unsigned int* endereco,
+                            const char* proprietario);
+extern int total_blocos;
 
 void bsod(const char* mensagem);
 
@@ -37,6 +50,53 @@ void limpar_buffer(void)
     int caractere;
     while ((caractere = getchar()) != '\n' && caractere != EOF) {
     }
+}
+
+void* carregar_aplicativo(const char* nome, size_t tamanho)
+{
+    char rotulo[32];
+    unsigned int endereco;
+    void* imagem;
+
+    if (nome == NULL || *nome == '\0' || tamanho == 0) {
+        fprintf(stderr, "Nome ou tamanho de aplicativo invalido.\n");
+        return NULL;
+    }
+    snprintf(rotulo, sizeof(rotulo), "APP:%s", nome);
+    imagem = alocar_na_area(INICIO_CONV_USAVEL, FIM_CONV, tamanho,
+                            AREA_CONVENCIONAL, &endereco, rotulo);
+    if (imagem == NULL) {
+        fprintf(stderr, "Nao ha RAM convencional suficiente para carregar '%s' "
+                        "(%zu bytes).\n", nome, tamanho);
+        if (total_blocos < MAX_BLOCOS)
+        {
+            bsod("MEMORIA INSUFICIENTE PARA CARREGAR O APLICATIVO");
+        }
+        return NULL;
+    }
+    snprintf((char*)imagem, tamanho < 32 ? tamanho : 32, "MINISO-APP:%s", nome);
+    printf("Aplicativo %-12s carregado na RAM em 0x%05X (%zu bytes).\n",
+           nome, endereco, tamanho);
+    return imagem;
+}
+
+void descarregar_aplicativo(void* imagem)
+{
+    if (imagem != NULL && liberar_bloco(imagem)) {
+        printf("Aplicativo descarregado da RAM.\n");
+    }
+}
+
+void listar_aplicativos(void)
+{
+    printf("\nAplicativos instalados (carregados sob demanda na RAM):\n");
+    printf("  calc          Calculadora              8 KB\n");
+    printf("  calcasm       Calculadora Assembly     8 KB\n");
+    printf("  adivinha.exe  Jogo de adivinhacao     16 KB\n");
+    printf("  cobra.exe     Jogo da cobra            48 KB\n");
+    printf("  editor        Editor de texto          64 KB\n");
+    printf("  mem.exe       Gerenciador de memoria    4 KB\n");
+    printf("  memex         Mapa das areas             4 KB\n");
 }
 
 void som_acerto() {
@@ -57,12 +117,16 @@ void som_suspense() {
 void jogo_adivinha()
 {
     HANDLE hConsole = GetStdHandle(STD_OUTPUT_HANDLE);
+    int *estado = (int*)alocar_memoria(INICIO_CONV_USAVEL, FIM_CONV, 3 * sizeof(int));
+    if (estado == NULL) {
+        fprintf(stderr, "Adivinha: sem RAM simulada para os dados do jogo.\n");
+        return;
+    }
     SetConsoleTextAttribute(hConsole, BACKGROUND_BLUE | FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE);
-    int numero_secreto, palpite, tentativas = 0;
 
-    // Fosorio
     srand(time(NULL));
-    numero_secreto = rand() % 100 + 1;  // número entre 1 e 100
+    estado[0] = rand() % 100 + 1;
+    estado[1] = 0;
 
     printf("===========================================================================\n");
     printf("                    Bem-vindo ao jogo da Adivinha!    \n");
@@ -73,15 +137,19 @@ void jogo_adivinha()
     while (1)
     {
         printf("Seu palpite: ");
-        scanf("%d", &palpite);
-        tentativas++;
+        if (scanf("%d", &estado[2]) != 1) {
+            printf("Entrada invalida; encerrando o jogo.\n");
+            limpar_buffer();
+            break;
+        }
+        ++estado[1];
 
-        if (palpite < numero_secreto)
+        if (estado[2] < estado[0])
         {
             som_erro();
             printf("Muito baixo! Tente novamente.\n");
         }
-        else if (palpite > numero_secreto)
+        else if (estado[2] > estado[0])
         {
             som_acerto();
             printf("Muito alto! Tente novamente.\n");
@@ -89,10 +157,11 @@ void jogo_adivinha()
         else
         {
             som_suspense();
-            printf("Parabens! Voce acertou em %d tentativas!\n", tentativas);
+            printf("Parabens! Voce acertou em %d tentativas!\n", estado[1]);
             break;
         }
     }
+    liberar_bloco(estado);
 }
 
 typedef struct
@@ -101,188 +170,379 @@ typedef struct
     size_t tamanho;
     int usado;
     unsigned int endereco_simulado;
+    AreaMemoria area;
+    char proprietario[32];
 } BlocoMemoria;
 
 BlocoMemoria memoria[MAX_BLOCOS];
 int total_blocos = 0;
-//Gepteto salvou em comparar blocos realmente não sabia
+static unsigned char ram_simulada[RAM_TOTAL];
+
 int comparar_blocos(const void* a, const void* b)
 {
-    BlocoMemoria* blocoA = (BlocoMemoria*)a;
-    BlocoMemoria* blocoB = (BlocoMemoria*)b;
-    return (int)(blocoA->endereco_simulado - blocoB->endereco_simulado);
+    const BlocoMemoria* blocoA = (const BlocoMemoria*)a;
+    const BlocoMemoria* blocoB = (const BlocoMemoria*)b;
+
+    if (blocoA->endereco_simulado < blocoB->endereco_simulado) return -1;
+    if (blocoA->endereco_simulado > blocoB->endereco_simulado) return 1;
+    return 0;
+}
+
+static int encontrar_endereco_livre(unsigned int inicio, unsigned int fim,
+                                    size_t tamanho, unsigned int* endereco)
+{
+    unsigned long long candidato = inicio;
+    unsigned long long limite = (unsigned long long)fim + 1;
+
+    if (tamanho == 0 || candidato >= limite || tamanho > limite - candidato)
+    {
+        return 0;
+    }
+
+    while (candidato + tamanho <= limite)
+    {
+        unsigned long long proximo_livre = candidato;
+        int encontrou_colisao = 0;
+
+        for (int i = 0; i < MAX_BLOCOS; ++i)
+        {
+            unsigned long long bloco_inicio;
+            unsigned long long bloco_fim;
+
+            if (!memoria[i].usado)
+            {
+                continue;
+            }
+            bloco_inicio = memoria[i].endereco_simulado;
+            bloco_fim = bloco_inicio + memoria[i].tamanho;
+            if (candidato < bloco_fim && candidato + tamanho > bloco_inicio)
+            {
+                if (bloco_fim > proximo_livre)
+                {
+                    proximo_livre = bloco_fim;
+                }
+                encontrou_colisao = 1;
+            }
+        }
+
+        if (!encontrou_colisao)
+        {
+            *endereco = (unsigned int)candidato;
+            return 1;
+        }
+        candidato = proximo_livre;
+    }
+
+    return 0;
+}
+
+static void* alocar_na_area(unsigned int inicio, unsigned int fim, size_t tamanho,
+                            AreaMemoria area, unsigned int* endereco,
+                            const char* proprietario)
+{
+    int indice_livre = -1;
+    void* bloco;
+
+    if (tamanho == 0 || total_blocos >= MAX_BLOCOS ||
+        !encontrar_endereco_livre(inicio, fim, tamanho, endereco))
+    {
+        return NULL;
+    }
+
+    for (int i = 0; i < MAX_BLOCOS; ++i)
+    {
+        if (!memoria[i].usado)
+        {
+            indice_livre = i;
+            break;
+        }
+    }
+    if (indice_livre < 0)
+    {
+        return NULL;
+    }
+
+    bloco = &ram_simulada[*endereco];
+    memset(bloco, 0, tamanho);
+
+    memoria[indice_livre].endereco = bloco;
+    memoria[indice_livre].tamanho = tamanho;
+    memoria[indice_livre].usado = 1;
+    memoria[indice_livre].endereco_simulado = *endereco;
+    memoria[indice_livre].area = area;
+    snprintf(memoria[indice_livre].proprietario,
+             sizeof(memoria[indice_livre].proprietario), "%s",
+             proprietario != NULL ? proprietario : "Sistema");
+    ++total_blocos;
+    qsort(memoria, MAX_BLOCOS, sizeof(memoria[0]), comparar_blocos);
+    return bloco;
 }
 
 void* alocar_memoria(unsigned int inicio, unsigned int fim, size_t tamanho)
 {
-    if (total_blocos >= MAX_BLOCOS)
+    static const struct
     {
-        //printf("DEBUG: Limite de blocos atingido (%d)\n", MAX_BLOCOS);
+        unsigned int inicio;
+        unsigned int fim;
+        AreaMemoria area;
+    } areas[] = {
+        {INICIO_CONV_USAVEL, FIM_CONV, AREA_CONVENCIONAL},
+        {INICIO_UPPER, FIM_UPPER, AREA_UPPER},
+        {INICIO_ROM, FIM_ROM, AREA_ROM}
+    };
+    unsigned int endereco;
+    void* bloco;
+
+    if (tamanho == 0 || inicio > fim)
+    {
+        fprintf(stderr, "Tamanho ou faixa de memoria invalida.\n");
         return NULL;
     }
-
-    // Ordena os blocos antes de tentar alocar
-    qsort(memoria, total_blocos, sizeof(BlocoMemoria), comparar_blocos);
-
-    unsigned int pos = inicio;
-
-    for (int i = 0; i <= total_blocos; i++)
+    if (total_blocos >= MAX_BLOCOS)
     {
-        unsigned int inicio_bloco = (i < total_blocos) ? memoria[i].endereco_simulado : fim + 1;
+        fprintf(stderr, "Limite de %d blocos de memoria atingido.\n", MAX_BLOCOS);
+        return NULL;
+    }
+    for (size_t i = 0; i < sizeof(areas) / sizeof(areas[0]); ++i)
+    {
+        unsigned int faixa_inicio = inicio > areas[i].inicio ? inicio : areas[i].inicio;
+        unsigned int faixa_fim = fim < areas[i].fim ? fim : areas[i].fim;
 
-        // Espaço suficiente entre 'pos' e 'inicio_bloco'
-        if ((inicio_bloco >= pos) && ((inicio_bloco - pos) >= tamanho))
+        if (faixa_inicio <= faixa_fim)
         {
-            void* bloco = malloc(tamanho);
+            bloco = alocar_na_area(faixa_inicio, faixa_fim, tamanho,
+                                   areas[i].area, &endereco, "Sistema");
             if (bloco != NULL)
             {
-                memoria[total_blocos].endereco = bloco;
-                memoria[total_blocos].tamanho = tamanho;
-                memoria[total_blocos].usado = 1;
-                memoria[total_blocos].endereco_simulado = pos;
-                total_blocos++;
-
-                //printf("DEBUG: Alocado %zu bytes em endereco simulado 0x%05X\n", tamanho, pos);
                 return bloco;
             }
-            else
-            {
-                //printf("DEBUG: Falha em malloc() para %zu bytes\n", tamanho);
-                return NULL;
-            }
-        }
-
-        // Avança para depois do bloco atual
-        if (i < total_blocos)
-        {
-            pos = memoria[i].endereco_simulado + memoria[i].tamanho;
         }
     }
-
-    printf("DEBUG: Nenhum espaco disponivel para %zu bytes entre 0x%05X e 0x%05X\n", tamanho, inicio, fim);
-    printf("MEMORIA INSUFICIENTE PARA ALOCAR %zu BYTES!\n", tamanho);
-    Sleep(6000);
-    bsod("MEMORIA INSUFICIENTE: excedido o limite de 1MB!");
+    fprintf(stderr, "Memoria insuficiente: nao ha bloco livre de %zu bytes entre "
+                    "0x%05X e 0x%05X.\n", tamanho, inicio, fim);
+    bsod("MEMORIA SIMULADA INSUFICIENTE PARA A ALOCACAO SOLICITADA");
     return NULL;
 }
 
+static const char* nome_area(AreaMemoria area)
+{
+    switch (area)
+    {
+    case AREA_CONVENCIONAL: return "Convencional";
+    case AREA_UPPER: return "Upper";
+    case AREA_ROM: return "ROM/Cache";
+    default: return "Desconhecida";
+    }
+}
 
+static size_t bytes_usados_area(AreaMemoria area)
+{
+    size_t usados = 0;
+    for (int i = 0; i < MAX_BLOCOS; ++i)
+    {
+        if (memoria[i].usado && memoria[i].area == area)
+        {
+            usados += memoria[i].tamanho;
+        }
+    }
+    return usados;
+}
+
+static size_t tamanho_area(AreaMemoria area)
+{
+    switch (area)
+    {
+    case AREA_CONVENCIONAL: return (size_t)(FIM_CONV - INICIO_CONV_USAVEL + 1);
+    case AREA_UPPER: return (size_t)(FIM_UPPER - INICIO_UPPER + 1);
+    case AREA_ROM: return (size_t)(FIM_ROM - INICIO_ROM + 1);
+    default: return 0;
+    }
+}
 
 void memmaker()
 {
-    printf("MEMMAKER - Otimizando memoria...\n");
-    Sleep(1000);
+    size_t bytes_movidos = 0;
+    size_t bytes_compactados = 0;
+    int blocos_movidos = 0;
+    unsigned int proximo_endereco = INICIO_CONV_USAVEL;
 
-    // 1. Listar blocos fora de ordem
-    // 2. Compactar blocos da memoria convencional
-    // 3. Simular carregamento de drivers na upper memory
-    unsigned int proximo_end_conv = INICIO_CONV;
+    printf("\nMEMMAKER - reorganizando memoria simulada...\n");
+    printf("Movendo blocos da memoria convencional para a area upper quando houver espaco.\n\n");
 
-    for (int i = 0; i < total_blocos; i++)
+    for (int i = 0; i < MAX_BLOCOS; ++i)
     {
-        if (memoria[i].usado && memoria[i].endereco_simulado < FIM_CONV)
+        unsigned int endereco_upper;
+        if (!memoria[i].usado || memoria[i].area != AREA_CONVENCIONAL)
         {
-            memoria[i].endereco_simulado = proximo_end_conv;
-            proximo_end_conv += memoria[i].tamanho;
+            continue;
+        }
+        if (encontrar_endereco_livre(INICIO_UPPER, FIM_UPPER,
+                                     memoria[i].tamanho, &endereco_upper))
+        {
+            unsigned int endereco_antigo = memoria[i].endereco_simulado;
+            memmove(&ram_simulada[endereco_upper],
+                    &ram_simulada[endereco_antigo],
+                    memoria[i].tamanho);
+            memset(&ram_simulada[endereco_antigo], 0, memoria[i].tamanho);
+            memoria[i].endereco_simulado = endereco_upper;
+            memoria[i].endereco = &ram_simulada[endereco_upper];
+            memoria[i].area = AREA_UPPER;
+            bytes_movidos += memoria[i].tamanho;
+            ++blocos_movidos;
+            printf("Movido: %zu bytes para 0x%05X-0x%05X (conteudo realocado)\n",
+                   memoria[i].tamanho, endereco_upper,
+                   endereco_upper + (unsigned int)memoria[i].tamanho - 1);
         }
     }
-    Sleep(1000);
 
-    // Simula carregamento de drivers na upper memory
-    unsigned int end_upper = INICIO_UPPER;
-    for (int i = 0; i < 2; i++)
+    qsort(memoria, MAX_BLOCOS, sizeof(memoria[0]), comparar_blocos);
+    for (int i = 0; i < MAX_BLOCOS; ++i)
     {
-        void* driver = alocar_memoria(INICIO_UPPER, FIM_UPPER, 8192); // 8 KB cada
-        if(driver){
-            printf("Driver carregado em upper memory (0x%05X)\n", memoria[total_blocos - 1].endereco_simulado);
-            Sleep(1000);
-            printf("Compactacao completa. Memoria otimizada!\n");
-        }else{
-            printf("Falha ao carregar driver %d na upper memory\n", i + 1);
-            bsod("MEMORIA INSUFICIENTE PARA UPPER: excedido o limite de 1MB!");
-}
+        if (!memoria[i].usado || memoria[i].area != AREA_CONVENCIONAL)
+        {
+            continue;
+        }
+        if (memoria[i].endereco_simulado > proximo_endereco)
+        {
+            bytes_compactados += memoria[i].endereco_simulado - proximo_endereco;
+            memmove(&ram_simulada[proximo_endereco],
+                    &ram_simulada[memoria[i].endereco_simulado],
+                    memoria[i].tamanho);
+            memoria[i].endereco_simulado = proximo_endereco;
+            memoria[i].endereco = &ram_simulada[proximo_endereco];
+        }
+        proximo_endereco = memoria[i].endereco_simulado +
+                           (unsigned int)memoria[i].tamanho;
     }
 
+    printf("\nMemmaker concluido: %d bloco(s), %zu bytes realocados para Upper; "
+           "%zu bytes de espacos fragmentados recuperados.\n",
+           blocos_movidos, bytes_movidos, bytes_compactados);
+    printf("Espaco livre - Convencional: %zu KB | Upper: %zu KB\n",
+           (tamanho_area(AREA_CONVENCIONAL) - bytes_usados_area(AREA_CONVENCIONAL)) / 1024,
+           (tamanho_area(AREA_UPPER) - bytes_usados_area(AREA_UPPER)) / 1024);
+}
 
+static void exibir_area_memoria(const char* titulo, AreaMemoria area,
+                                unsigned int inicio, unsigned int fim)
+{
+    unsigned long long cursor = inicio;
+    unsigned long long fim_exclusivo = (unsigned long long)fim + 1;
+    size_t usados = bytes_usados_area(area);
+
+    printf("\n%s  [%05X-%05X]  Usado: %zu KB  Livre: %zu KB\n",
+           titulo, inicio, fim, usados / 1024,
+           (tamanho_area(area) - usados) / 1024);
+    for (int i = 0; i < MAX_BLOCOS; ++i)
+    {
+        unsigned long long bloco_inicio;
+        unsigned long long bloco_fim;
+
+        if (!memoria[i].usado || memoria[i].area != area)
+        {
+            continue;
+        }
+        bloco_inicio = memoria[i].endereco_simulado;
+        bloco_fim = bloco_inicio + memoria[i].tamanho;
+        if (cursor < bloco_inicio)
+        {
+            printf("  LIVRE   %05llX-%05llX  %llu bytes\n",
+                   cursor, bloco_inicio - 1, bloco_inicio - cursor);
+        }
+        printf("  ALOCADO %05llX-%05llX  %zu bytes\n",
+               bloco_inicio, bloco_fim - 1, memoria[i].tamanho);
+        if (bloco_fim > cursor)
+        {
+            cursor = bloco_fim;
+        }
+    }
+    if (cursor < fim_exclusivo)
+    {
+        printf("  LIVRE   %05llX-%05llX  %llu bytes\n",
+               cursor, fim_exclusivo - 1, fim_exclusivo - cursor);
+    }
 }
 
 void exibir_mapa_memoria()
 {
-    printf("\nMAPA DA MEMORIA virtual (Convencional e Upper):\n");
-
-    for (int i = 0; i < total_blocos; i++)
-    {
-        if (memoria[i].usado)
-        {
-            printf("Bloco %d | %05X-%05X | %llu bytes\n", i,
-                   memoria[i].endereco_simulado,
-                   memoria[i].endereco_simulado + (unsigned int)memoria[i].tamanho - 1,
-                   (unsigned long long)memoria[i].tamanho);
-        }
-    }
-
+    printf("\n================ MAPA DE MEMORIA ================\n");
+    printf("Espaco de enderecos simulado: 1 MiB\n");
+    printf("  SISTEMA/DOS  [00000-04FFF]  Reservado: 20 KB\n");
+    exibir_area_memoria("CONVENCIONAL", AREA_CONVENCIONAL,
+                        INICIO_CONV_USAVEL, FIM_CONV);
+    exibir_area_memoria("UPPER MEMORY", AREA_UPPER, INICIO_UPPER, FIM_UPPER);
+    exibir_area_memoria("ROM / CACHE", AREA_ROM, INICIO_ROM, FIM_ROM);
+    printf("==================================================\n");
 }
 
-
-
-void liberar_memoria()
+int liberar_bloco(void* endereco)
 {
-    printf("DEBUG: Liberando memoria...\n");
+    if (endereco == NULL)
+    {
+        return 0;
+    }
+    for (int i = 0; i < MAX_BLOCOS; ++i)
+    {
+        if (memoria[i].usado && memoria[i].endereco == endereco)
+        {
+            memset(&ram_simulada[memoria[i].endereco_simulado], 0, memoria[i].tamanho);
+            memset(&memoria[i], 0, sizeof(memoria[i]));
+            --total_blocos;
+            return 1;
+        }
+    }
+    fprintf(stderr, "Bloco de memoria nao encontrado para liberacao.\n");
+    return 0;
+}
 
-    for (int i = 0; i < total_blocos; i++)
+void liberar_memoria(void)
+{
+    for (int i = 0; i < MAX_BLOCOS; ++i)
     {
         if (memoria[i].usado)
         {
-            printf("DEBUG: Liberando bloco %d | Endereco simulado: 0x%05X | %zu bytes\n",
-            i,memoria[i].endereco_simulado,memoria[i].tamanho);
-
-            free(memoria[i].endereco);
-            memoria[i].endereco = NULL;
-            memoria[i].tamanho = 0;
-            memoria[i].usado = 0;
-            memoria[i].endereco_simulado = 0;
+            memset(&ram_simulada[memoria[i].endereco_simulado], 0, memoria[i].tamanho);
         }
     }
-
-    memset(memoria, 0, sizeof(memoria));  // Zera tudo
+    memset(memoria, 0, sizeof(memoria));
     total_blocos = 0;
-
-    printf("DEBUG: Memoria completamente liberada.\n");
+    printf("Memoria simulada liberada.\n");
 }
-
-
 
 size_t memoria_restante()
 {
-    size_t usado = 0;
-    for (int i = 0; i < total_blocos; i++)
-    {
-        if (memoria[i].usado)
-        {
-            usado += memoria[i].tamanho;
-        }
-    }
-    return RAM_TOTAL - usado;
+    return (tamanho_area(AREA_CONVENCIONAL) - bytes_usados_area(AREA_CONVENCIONAL)) +
+           (tamanho_area(AREA_UPPER) - bytes_usados_area(AREA_UPPER)) +
+           (tamanho_area(AREA_ROM) - bytes_usados_area(AREA_ROM));
 }
 
 void comando_mem()
 {
-    size_t total_usado = 0;
-
-    printf("Blocos alocados:\n");
-    for (int i = 0; i < total_blocos; i++)
+    printf("\nGerenciador de memoria - resumo por area\n");
+    printf("%-18s %10s %10s %10s\n", "Area", "Total", "Usado", "Livre");
+    printf("----------------------------------------------------\n");
+    for (int area = AREA_CONVENCIONAL; area <= AREA_ROM; ++area)
+    {
+        size_t total = tamanho_area((AreaMemoria)area);
+        size_t usados = bytes_usados_area((AreaMemoria)area);
+        printf("%-18s %7zu KB %7zu KB %7zu KB\n",
+               nome_area((AreaMemoria)area), total / 1024,
+               usados / 1024, (total - usados) / 1024);
+    }
+    printf("Blocos ativos: %d/%d | Memoria total livre: %zu KB\n",
+           total_blocos, MAX_BLOCOS, memoria_restante() / 1024);
+    printf("\nBlocos residentes:\n");
+    for (int i = 0; i < MAX_BLOCOS; ++i)
     {
         if (memoria[i].usado)
         {
-            printf(" - Endereco de memoria: %p | Tamanho: %llu bytes\n",
-                   memoria[i].endereco,
-                   (unsigned long long)memoria[i].tamanho);
-            total_usado += memoria[i].tamanho;
+            printf("  0x%05X-0x%05X %-18s %zu bytes (%s)\n",
+                   memoria[i].endereco_simulado,
+                   memoria[i].endereco_simulado + (unsigned int)memoria[i].tamanho - 1,
+                   nome_area(memoria[i].area), memoria[i].tamanho,
+                   memoria[i].proprietario);
         }
     }
-
-    printf("\nTotal alocado: %llu bytes\n", (unsigned long long)total_usado);
-    printf("RAM restante: %llu bytes\n", (unsigned long long)memoria_restante());
 }
 
 void salvar_memoria_em_arquivo()
@@ -294,7 +554,7 @@ void salvar_memoria_em_arquivo()
         return;
     }
 
-    for (int i = 0; i < total_blocos; i++)
+    for (int i = 0; i < MAX_BLOCOS; i++)
     {
         if (memoria[i].usado)
         {
@@ -303,7 +563,7 @@ void salvar_memoria_em_arquivo()
     }
 
     fclose(f);
-    printf("Estado da memoria salvo em dump.mem\n");
+    printf("Estado da memoria salvo em dump.txt\n");
 }
 
 void bsod(const char* mensagem)
@@ -323,7 +583,7 @@ void bsod(const char* mensagem)
     printf("  %s\n\n", mensagem);
     Beep(600, 300); // tom grave
     Beep(400, 500); // tom mais grave ainda
-    for (int i = 0; i < total_blocos; i++)
+    for (int i = 0; i < MAX_BLOCOS; i++)
     {
         if (memoria[i].usado)
         {
@@ -336,9 +596,8 @@ void bsod(const char* mensagem)
     printf("  O sistema sera encerrado para evitar danos.\n");
     printf("  Pressione qualquer tecla para desligar...\n");
 
-    SetConsoleTextAttribute(hConsole, FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE); // reset cores
-
     system("pause > nul");
+    SetConsoleTextAttribute(hConsole, FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE);
     exit(1); // encerra o sistema
 }
 //Parte do hash ainda não entendo muito bem o chat tá dando uma mãozinha
@@ -349,7 +608,11 @@ typedef struct EntradaHash {
     struct EntradaHash* proximo;
 } EntradaHash;
 
+#define MAX_ENTRADAS_CACHE 32
+
 EntradaHash* tabela_hash[HASH_TAMANHO] = { NULL };
+static EntradaHash entradas_cache[MAX_ENTRADAS_CACHE];
+static size_t entradas_cache_usadas;
 //Codigo da aula
 int funcao_hash(const char* chave) {
     unsigned int hash = 0;
@@ -361,10 +624,25 @@ int funcao_hash(const char* chave) {
 
 void inserir_hash(const char* chave, void* valor) {
     int indice = funcao_hash(chave);
-    EntradaHash* nova = malloc(sizeof(EntradaHash));
-    if (!nova) return;
+    EntradaHash* nova;
 
-    strcpy(nova->chave, chave);
+    if (chave == NULL || strlen(chave) >= sizeof(entradas_cache[0].chave)) {
+        fprintf(stderr, "Chave de cache invalida ou muito longa.\n");
+        return;
+    }
+    for (EntradaHash* atual = tabela_hash[indice]; atual != NULL; atual = atual->proximo) {
+        if (strcmp(atual->chave, chave) == 0) {
+            atual->valor = valor;
+            return;
+        }
+    }
+    if (entradas_cache_usadas >= MAX_ENTRADAS_CACHE) {
+        fprintf(stderr, "Tabela de cache cheia.\n");
+        return;
+    }
+
+    nova = &entradas_cache[entradas_cache_usadas++];
+    snprintf(nova->chave, sizeof(nova->chave), "%s", chave);
     nova->valor = valor;
     nova->proximo = tabela_hash[indice];
     tabela_hash[indice] = nova;
